@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>飞行躲避游戏</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            overflow: hidden;
+            padding: 20px;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 360px;
+            height: 640px;
+            background: #0a0e29;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+        }
+        
+        .game-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .score-container {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+        
+        .game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .start-screen, .game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(10, 14, 41, 0.85);
+            z-index: 20;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .game-over-screen {
+            display: none;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #fdbb2d;
+            text-shadow: 0 0 10px rgba(253, 187, 45, 0.5);
+        }
+        
+        h2 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #fdbb2d;
+        }
+        
+        p {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            max-width: 80%;
+            line-height: 1.5;
+        }
+        
+        .final-score {
+            font-size: 3rem;
+            font-weight: bold;
+            margin: 20px 0;
+            color: #ff4d4d;
+        }
+        
+        .btn {
+            background: linear-gradient(to right, #ff8a00, #ff2070);
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            color: white;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(255, 138, 0, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(255, 138, 0, 0.6);
+        }
+        
+        .btn:active {
+            transform: translateY(1px);
+        }
+        
+        .instructions {
+            margin-top: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            width: 80%;
+        }
+        
+        .instructions i {
+            color: #fdbb2d;
+            margin-right: 8px;
+        }
+        
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+        
+        .difficulty-info {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #fdbb2d;
+        }
+        
+        .game-tips {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+        
+        .velocity-indicator {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 100px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .velocity-bar {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 50%;
+            background: linear-gradient(to top, #ff4d4d, #ff8a00);
+            transition: height 0.1s;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div class="score-container">得分: <span id="score">0</span></div>
+            <div class="score-container">最高分: <span id="high-score">0</span></div>
+        </div>
+        
+        <canvas class="game-canvas" id="gameCanvas"></canvas>
+        
+        <div class="start-screen" id="startScreen">
+            <h1>飞行躲避</h1>
+            <p>控制小鸟穿越障碍物，挑战最高分！</p>
+            <div class="instructions">
+                <p><i class="fas fa-mouse"></i> 点击/长按鼠标/屏幕：向上飞行</p>
+                <p><i class="fas fa-hand-point-up"></i> 松开：快速下落</p>
+                <p><i class="fas fa-exclamation-triangle"></i> 避开上下障碍物</p>
+            </div>
+            <button class="btn" id="startBtn">开始游戏</button>
+            <div class="difficulty-info">已优化：快速下落，精确控制</div>
+            <div class="game-tips">提示：短按控制飞行高度，松开快速下降</div>
+        </div>
+        
+        <div class="game-over-screen" id="gameOverScreen">
+            <h2>游戏结束</h2>
+            <div class="final-score" id="finalScore">0</div>
+            <p>你成功穿越了 <span id="obstaclesPassed">0</span> 个障碍物</p>
+            <button class="btn" id="restartBtn">再玩一次</button>
+        </div>
+        
+        <div class="controls">
+            点击/长按鼠标/屏幕起飞，松开快速下坠
+        </div>
+        
+        <div class="velocity-indicator">
+            <div class="velocity-bar" id="velocityBar"></div>
+        </div>
+    </div>
+
+    <script>
+        // 游戏变量
+        let canvas, ctx;
+        let gameActive = false;
+        let score = 0;
+        let highScore = localStorage.getItem('flappyHighScore') || 0;
+        let character;
+        let obstacles = [];
+        let gravity = 0.20; // 降低重力
+        let lift = -3; // 降低升力
+        let velocity = 0;
+        let obstacleSpeed = 3;
+        let obstacleFrequency = 120; // 帧数
+        let frameCount = 0;
+        let isMousePressed = false;
+        
+        // DOM 元素
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const scoreElement = document.getElementById('score');
+        const highScoreElement = document.getElementById('high-score');
+        const finalScoreElement = document.getElementById('finalScore');
+        const obstaclesPassedElement = document.getElementById('obstaclesPassed');
+        const velocityBar = document.getElementById('velocityBar');
+        
+        // 初始化游戏
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            // 设置画布尺寸
+            canvas.width = 360;
+            canvas.height = 640;
+            
+            // 设置最高分
+            highScoreElement.textContent = highScore;
+            
+            // 事件监听器
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+            
+            // 鼠标/触摸事件
+            document.addEventListener('mousedown', () => isMousePressed = true);
+            document.addEventListener('mouseup', () => isMousePressed = false);
+            document.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                isMousePressed = true;
+            });
+            document.addEventListener('touchend', () => isMousePressed = false);
+            
+            // 初始绘制
+            drawBackground();
+        }
+        
+        // 开始游戏
+        function startGame() {
+            gameActive = true;
+            score = 0;
+            obstacles = [];
+            frameCount = 0;
+            velocity = 0;
+            
+            // 重置角色位置
+            character = {
+                x: 80,
+                y: canvas.height / 2 - 15,
+                width: 40,
+                height: 30
+            };
+            
+            // 隐藏开始和结束屏幕
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            // 更新分数显示
+            scoreElement.textContent = score;
+            
+            // 开始游戏循环
+            gameLoop();
+        }
+        
+        // 游戏结束
+        function gameOver() {
+            gameActive = false;
+            
+            // 更新最高分
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('flappyHighScore', highScore);
+                highScoreElement.textContent = highScore;
+            }
+            
+            // 显示游戏结束屏幕
+            finalScoreElement.textContent = score;
+            obstaclesPassedElement.textContent = score;
+            gameOverScreen.style.display = 'flex';
+        }
+        
+        // 游戏主循环
+        function gameLoop() {
+            if (!gameActive) return;
+            
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制背景
+            drawBackground();
+            
+            // 更新和绘制角色
+            updateCharacter();
+            drawCharacter();
+            
+            // 更新和绘制障碍物
+            updateObstacles();
+            drawObstacles();
+            
+            // 检查碰撞
+            if (checkCollision()) {
+                gameOver();
+                return;
+            }
+            
+            // 继续游戏循环
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 绘制背景
+        function drawBackground() {
+            // 渐变背景
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#1a2a6c');
+            gradient.addColorStop(0.5, '#b21f1f');
+            gradient.addColorStop(1, '#fdbb2d');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制星星
+            ctx.fillStyle = 'white';
+            for (let i = 0; i < 50; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const radius = Math.random() * 1.5;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // 绘制地面
+            ctx.fillStyle = '#2d1b00';
+            ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+            
+            ctx.fillStyle = '#3d2810';
+            for (let i = 0; i < canvas.width; i += 20) {
+                ctx.fillRect(i, canvas.height - 30, 10, 5);
+            }
+        }
+        
+        // 更新角色位置
+        function updateCharacter() {
+            // 应用重力或升力
+            if (isMousePressed) {
+                velocity += lift;
+            } else {
+                // 松开时增加额外下降速度
+                velocity += gravity + 0.15;
+            }
+            
+            // 限制速度
+            velocity = Math.max(velocity, -5); // 降低最大上升速度
+            velocity = Math.min(velocity, 5);  // 降低最大下降速度
+            
+            // 更新位置
+            character.y += velocity;
+            
+            // 更新速度指示器
+            updateVelocityIndicator();
+            
+            // 限制角色不飞出画布
+            if (character.y < 0) {
+                character.y = 0;
+                velocity = 0;
+            }
+            if (character.y + character.height > canvas.height - 30) {
+                character.y = canvas.height - 30 - character.height;
+                velocity = 0;
+            }
+        }
+        
+        // 更新速度指示器
+        function updateVelocityIndicator() {
+            // 将速度映射到0-100%的高度
+            const normalizedVelocity = (velocity + 5) / 10; // 从-5到5映射到0到1
+            const barHeight = normalizedVelocity * 100;
+            velocityBar.style.height = barHeight + '%';
+            
+            // 根据速度改变颜色
+            if (velocity > 0) {
+                velocityBar.style.background = 'linear-gradient(to top, #ff4d4d, #ff8a00)';
+            } else {
+                velocityBar.style.background = 'linear-gradient(to top, #4d79ff, #00ccff)';
+            }
+        }
+        
+        // 绘制角色
+        function drawCharacter() {
+            // 角色身体
+            ctx.fillStyle = '#fdbb2d';
+            ctx.beginPath();
+            ctx.ellipse(character.x + 20, character.y + 15, 20, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 角色眼睛
+            ctx.fillStyle = '#ff4d4d';
+            ctx.beginPath();
+            ctx.arc(character.x + 25, character.y + 10, 5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 角色嘴巴
+            ctx.strokeStyle = '#ff4d4d';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(character.x + 30, character.y + 15, 8, 0, Math.PI);
+            ctx.stroke();
+            
+            // 角色翅膀
+            ctx.fillStyle = '#ff8a00';
+            ctx.beginPath();
+            ctx.ellipse(character.x + 30, character.y + 20, 10, 5, Math.PI/4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 绘制飞行轨迹（当上升时）
+            if (velocity < 0) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.beginPath();
+                ctx.ellipse(character.x + 10, character.y + 30, 5, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // 绘制下落轨迹（当下落时）
+            if (velocity > 2) {
+                ctx.fillStyle = 'rgba(255, 100, 100, 0.4)';
+                ctx.beginPath();
+                ctx.ellipse(character.x + 15, character.y + 35, 8, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // 更新障碍物
+        function updateObstacles() {
+            // 生成新障碍物
+            if (frameCount % obstacleFrequency === 0) {
+                const gap = 200; // 增加障碍物之间的间隙，使游戏更容易
+                const topHeight = Math.random() * (canvas.height - gap - 100) + 20;
+                
+                obstacles.push({
+                    x: canvas.width,
+                    topHeight: topHeight,
+                    bottomY: topHeight + gap,
+                    width: 60,
+                    passed: false
+                });
+            }
+            
+            // 移动障碍物并移除超出画布的
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].x -= obstacleSpeed;
+                
+                // 检查是否通过障碍物
+                if (!obstacles[i].passed && obstacles[i].x + obstacles[i].width < character.x) {
+                    obstacles[i].passed = true;
+                    score++;
+                    scoreElement.textContent = score;
+                }
+                
+                // 移除超出画布的障碍物
+                if (obstacles[i].x + obstacles[i].width < 0) {
+                    obstacles.splice(i, 1);
+                }
+            }
+            
+            frameCount++;
+        }
+        
+        // 绘制障碍物
+        function drawObstacles() {
+            ctx.fillStyle = '#1a2a6c';
+            ctx.strokeStyle = '#fdbb2d';
+            ctx.lineWidth = 2;
+            
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                
+                // 上障碍物
+                ctx.fillRect(obs.x, 0, obs.width, obs.topHeight);
+                ctx.strokeRect(obs.x, 0, obs.width, obs.topHeight);
+                
+                // 下障碍物
+                ctx.fillRect(obs.x, obs.bottomY, obs.width, canvas.height - obs.bottomY - 30);
+                ctx.strokeRect(obs.x, obs.bottomY, obs.width, canvas.height - obs.bottomY - 30);
+                
+                // 障碍物装饰
+                ctx.fillStyle = '#b21f1f';
+                ctx.fillRect(obs.x, obs.topHeight - 20, obs.width, 10);
+                ctx.fillRect(obs.x, obs.bottomY, obs.width, 10);
+                ctx.fillStyle = '#1a2a6c';
+            }
+        }
+        
+        // 检查碰撞
+        function checkCollision() {
+            // 检查与上下边界的碰撞
+            if (character.y <= 0 || character.y + character.height >= canvas.height - 30) {
+                return true;
+            }
+            
+            // 检查与障碍物的碰撞
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                
+                // 检查与上障碍物的碰撞
+                if (character.x < obs.x + obs.width &&
+                    character.x + character.width > obs.x &&
+                    character.y < obs.topHeight) {
+                    return true;
+                }
+                
+                // 检查与下障碍物的碰撞
+                if (character.x < obs.x + obs.width &&
+                    character.x + character.width > obs.x &&
+                    character.y + character.height > obs.bottomY) {
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+        
+        // 初始化游戏
+        window.onload = init;
+    </script>
+</body>
+  </html>
